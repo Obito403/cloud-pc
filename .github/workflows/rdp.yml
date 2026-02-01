@@ -1,4 +1,4 @@
-name: Free Cloud PC RDP (No Tailscale)
+name: Free Cloud PC RDP
 
 on:
   workflow_dispatch:
@@ -9,15 +9,27 @@ jobs:
     timeout-minutes: 360
 
     steps:
-    - name: Enable RDP
+    - name: Install Tailscale
+      shell: powershell
       run: |
-        Set-ItemProperty 'HKLM:\System\CurrentControlSet\Control\Terminal Server\' -Name "fDenyTSConnections" -Value 0
+        Invoke-WebRequest https://pkgs.tailscale.com/stable/tailscale-setup.exe -OutFile tailscale.exe
+        Start-Process tailscale.exe -ArgumentList "/silent" -Wait
+
+    - name: Connect Tailscale
+      shell: powershell
+      run: |
+        & "C:\Program Files\Tailscale\tailscale.exe" up `
+          --authkey=${{ secrets.TAILSCALE_AUTHKEY }} `
+          --accept-dns=false `
+          --accept-routes=false
+
+    - name: Enable RDP
+      shell: powershell
+      run: |
+        Set-ItemProperty "HKLM:\System\CurrentControlSet\Control\Terminal Server" -Name "fDenyTSConnections" -Value 0
         Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
 
     - name: Set Password
+      shell: powershell
       run: |
         net user runneradmin CloudPC@123
-
-    - name: Keep Alive
-      run: |
-        ping -t 127.0.0.1
